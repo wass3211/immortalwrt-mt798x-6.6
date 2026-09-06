@@ -46,9 +46,6 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
-      - name: Add luci-app-mtk-dash2
-        run: git clone --depth 1 https://github.com/yyyyy114514/luci-app-mtk-dash2.git package/luci-app-mtk-dash2
-
       - name: Restore build cache
         uses: actions/cache@v4
         with:
