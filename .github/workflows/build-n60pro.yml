@@ -1,0 +1,85 @@
+name: Build Netcore N60 Pro (mtwifi-all)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - mtwifi-all
+    paths:
+      - .github/workflows/build-n60pro.yml
+      - config/n60-pro.config
+
+permissions:
+  contents: read
+
+env:
+  TZ: Asia/Shanghai
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Initialize environment
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential bzip2 ccache clang cmake cpio curl device-tree-compiler fastjar flex gawk gettext gcc-multilib g++-multilib git gperf haveged help2man intltool libc6-dev-i386 libelf-dev libfuse-dev libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev libncurses-dev libreadline-dev libssl-dev libtool lrzsz mkisofs msmtp nano ninja-build p7zip p7zip-full patch pkgconf python3 python3-pip python3-ply python3-docutils python3-pyelftools qemu-utils re2c rsync scons squashfs-tools subversion swig texinfo tree uglifyjs unzip uuid-runtime wget xsltproc zlib1g-dev
+
+      - name: Update feeds
+        run: |
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Add luci-app-mtk-dash2
+        run: git clone --depth 1 https://github.com/yyyyy114514/luci-app-mtk-dash2.git package/luci-app-mtk-dash2
+
+      - name: Restore build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            dl
+            staging_dir
+            build_dir
+            ~/.ccache
+          key: ${{ runner.os }}-mtwifi-n60pro-${{ hashFiles('config/n60-pro.config') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-mtwifi-n60pro-${{ hashFiles('config/n60-pro.config') }}-
+            ${{ runner.os }}-mtwifi-n60pro-
+
+      - name: Load configuration
+        run: |
+          cp config/n60-pro.config .config
+          make defconfig
+
+      - name: Download sources
+        run: |
+          make download -j$(($(nproc) + 1))
+          find dl -size -1024c -delete
+
+      - name: Compile firmware
+        run: make -j$(nproc)
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: netcore-n60-pro-immortalwrt
+          path: |
+            bin/targets/mediatek/filogic/*n60-pro*
+            bin/targets/mediatek/filogic/*netcore*
+          if-no-files-found: warn
